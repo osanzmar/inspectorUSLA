@@ -29,3 +29,11 @@ Herramienta de apoyo a la inspección de establecimientos y servicios biocidas (
 - `js/app.js` navegación · `js/db.js` almacenamiento local · `js/textos.js` borradores de acta y requerimiento
 - `js/vistas/` pantallas · `js/datos/` cuestionario 2023, frases H/P de CLP, correspondencias CLP
 - `js/fds/gemini.js` lectura con Gemini · `js/fds/reglas.js` motor de reglas
+
+## Probar en local (Windows)
+
+Para probar cambios antes de publicarlos: descarga o copia la carpeta del repositorio y haz doble clic en **«Abrir en local.bat»**. Se abre `http://localhost:8080/` en el navegador. Deja abierta la ventana negra mientras pruebas. Los datos de la versión local están separados de los de la versión publicada (cada dirección tiene su propio almacenamiento), así que hay que volver a pegar la clave de Gemini.
+
+## Sincronización (opcional)
+
+Ver `supabase/configurar.sql`. Los datos se cifran en el navegador con una frase de paso (PBKDF2-SHA256 + AES-GCM-256) antes de enviarse a Supabase; del personal solo se guardan iniciales.

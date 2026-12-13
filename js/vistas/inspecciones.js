@@ -155,7 +155,7 @@ function persona(p, acreditaciones, guardar, quitar) {
   const set = k => v => { p[k] = v; guardar(); };
   return h('div', { class: 'tarjeta' },
     h('div', { class: 'fila' },
-      campo('Nombre y apellidos', p.nombre, set('nombre')), campo('DNI', p.dni, set('dni')),
+      campo('Iniciales (no pongas nombre completo ni DNI)', p.iniciales, v => set('iniciales')(v.toUpperCase().trim()), 'text', { maxlength: 6, placeholder: 'Ej.: M.G.P.', class: 'mayus' }),
       campo('Edad', p.edad, set('edad'), 'number'),
       h('label', {}, 'Sexo', h('select', { onchange: ev => set('sexo')(ev.target.value) }, ['', 'Mujer', 'Hombre'].map(s => h('option', { selected: p.sexo === s }, s)))),
       campo('Nacionalidad', p.nacionalidad, set('nacionalidad')),

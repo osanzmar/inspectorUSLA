@@ -44,9 +44,9 @@ export function noConformidades(insp) {
   // Personal (servicios)
   const per = insp.personal || {};
   if (esServicio(insp.tipo)) {
-    if (per.rt && per.rt.nombre && !(per.rt.acred || []).length) nc.push({ ref: '5.1', texto: `La persona que actúa como responsable técnico (${per.rt.nombre}) no acredita la capacitación exigida.`, cita: CITA_FORMACION_RT, obs: per.rt.obs || '' });
+    if (per.rt && per.rt.iniciales && !(per.rt.acred || []).length) nc.push({ ref: '5.1', texto: `La persona que actúa como responsable técnico (${per.rt.iniciales}) no acredita la capacitación exigida.`, cita: CITA_FORMACION_RT, obs: per.rt.obs || '' });
     for (const a of per.aplicadores || []) {
-      if (a.nombre && !(a.acred || []).length) nc.push({ ref: '5.2', texto: `${a.nombre}, que actúa como aplicador/a, no acredita la capacitación exigida.`, cita: CITA_FORMACION_AP, obs: a.obs || '' });
+      if (a.iniciales && !(a.acred || []).length) nc.push({ ref: '5.2', texto: `La persona que actúa como aplicadora (${a.iniciales}) no acredita la capacitación exigida.`, cita: CITA_FORMACION_AP, obs: a.obs || '' });
     }
   }
   // Certificados

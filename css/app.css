@@ -59,3 +59,7 @@ details { margin:.5rem 0; } summary { cursor:pointer; font-weight:600; color:var
 .desplaza { overflow-x:auto; margin-top:.5rem; }
 .rojo-texto { color:var(--rojo) !important; }
 .incluir { float:right; margin:0; font-size:.85rem; }
+
+.mayus{text-transform:uppercase}
+.estado-sync{font-weight:600}
+.estado-sync.mal{color:#a4262c}
