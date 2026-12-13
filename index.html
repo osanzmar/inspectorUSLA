@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- La página solo puede conectarse a la API de Gemini. Cualquier otra conexión la bloquea el navegador. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Inspector USLA</title>
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="cabecera">
+  <h1>Inspector USLA</h1>
+  <nav id="menu" aria-label="Secciones">
+    <a href="#inicio">Inicio</a>
+    <a href="#censo">Censo y plan</a>
+    <a href="#inspecciones">Inspecciones</a>
+    <a href="#revision">Revisar FDS o etiqueta</a>
+    <a href="#seguimiento">Seguimiento</a>
+    <a href="#ajustes">Ajustes</a>
+  </nav>
+</header>
+<div id="banda"></div>
+<main id="vista" tabindex="-1"></main>
+<footer class="pie">Los datos de inspección se guardan solo en este navegador. Solo los archivos de FDS y etiquetas se envían a Gemini.</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
