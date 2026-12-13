@@ -1,6 +1,7 @@
 // Borradores de texto para el acta (abierta) y el requerimiento. El inspector los revisa y los copia.
 import { BLOQUES, MINIMOS, EPIGRAFES_CERTIFICADO, ELEMENTOS_ETIQUETA, CITA_CERTIFICADO, CITA_FORMACION_RT, CITA_FORMACION_AP } from './datos/cuestionario2023.js';
 import { fechaES } from './util.js';
+import { productoFuera, registroFuera, codigosH, CITA_AUTORIZACION } from './autorizacion.js';
 
 // Redacción de cada no conformidad del cuestionario.
 const REDACCION = {
@@ -31,8 +32,12 @@ const REDACCION = {
 };
 
 /** Lista de no conformidades de una inspección, a partir de las respuestas. */
-export function noConformidades(insp) {
+/** Acepta [2, 4] o "2, 4" o "TP2 TP4". */
+export const tpDe = v => (Array.isArray(v) ? v : String(v || '').match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 22);
+
+export function noConformidades(insp, entidad = null) {
   const nc = [];
+  const aut = entidad?.autorizacion;
   const r = insp.respuestas || {};
   for (const b of BLOQUES) {
     if (!aplicaBloque(b, insp.tipo)) continue;
@@ -40,6 +45,13 @@ export function noConformidades(insp) {
       const resp = r[p.id]?.r;
       if (p.nc && resp === p.nc) nc.push({ ref: p.id, texto: REDACCION[p.id] || `${p.texto} Respuesta: ${resp === 'si' ? 'Sí' : 'No'}.`, cita: p.cita, obs: r[p.id]?.obs || '' });
     }
+  }
+  // Actividad, TP y clases observados frente a la inscripción en el ROESB
+  const difReg = registroFuera(insp.registro, aut);
+  if (difReg.length) {
+    const previa = nc.find(x => x.ref === '2.4');
+    const texto = `Lo observado no coincide con la resolución de inscripción en el ROESB. ${difReg.join(' ')} Cualquier modificación que afecte a la actividad, a los tipos de biocidas o a su clase de peligro requiere resolución previa.`;
+    if (previa) previa.texto = texto; else nc.push({ ref: '2.4', texto, cita: CITA_AUTORIZACION, obs: insp.respuestas?.['2.4']?.obs || '' });
   }
   // Personal (servicios)
   const per = insp.personal || {};
@@ -63,6 +75,7 @@ export function noConformidades(insp) {
     if (malEt.length) nc.push({ ref: `7 (${nom})`, texto: `Etiqueta de ${nom}: ${malEt.map(e => e.texto.toLowerCase()).join('; ')} incorrecto o ausente.`, cita: malEt.map(e => e.cita).join('; '), obs: '', producto: true });
     if (p.fdsAporta === 'no') nc.push({ ref: `7 (${nom})`, texto: `No dispone de la FDS de ${nom}. Se requiere su remisión a la USLA en el plazo de 10 días.`, cita: 'Reglamento (CE) 1907/2006, art. 31', obs: '', plazo: 10, producto: true });
     if (p.coincide === 'no') nc.push({ ref: `7 (${nom})`, texto: `La información de la etiqueta de ${nom} no coincide con su FDS.`, cita: 'Reglamento (CE) 1907/2006, anexo II, 2.2', obs: '', producto: true });
+    for (const f of productoFuera({ nombre: nom, tp: tpDe(p.tp), h: codigosH(p.h) }, aut)) nc.push({ ref: `2.4 (${nom})`, texto: `${f.texto} Cualquier modificación que afecte a los tipos de biocidas o a su clase de peligro requiere resolución previa.`, cita: CITA_AUTORIZACION, obs: '', producto: true });
     if (p.fdsIdioma === 'no') nc.push({ ref: `7 (${nom})`, texto: `La FDS de ${nom} no está en castellano.`, cita: 'Reglamento (CE) 1907/2006, art. 31.5', obs: '', producto: true });
   });
   return nc;
@@ -90,7 +103,7 @@ export function avisosMinimos(insp) {
 
 /** Borrador del acta (abierta). */
 export function borradorActa(insp, entidad, opciones = {}) {
-  const nc = noConformidades(insp);
+  const nc = noConformidades(insp, entidad);
   const plazo = insp.plazoDias || opciones.plazoDias || 10;
   const L = [];
   L.push(`Inspección realizada el ${fechaES(insp.fecha)} a ${entidad?.nombre || '—'}${entidad?.roesbE ? `, n.º ROESB establecimientos ${entidad.roesbE}` : ''}${entidad?.roesbS ? `, n.º ROESB servicios ${entidad.roesbS}` : ''}.`);

@@ -2,7 +2,8 @@ import { h, uid, aviso, hoyISO, fechaES, sumarDias, copiar, nombreRISQ } from '.
 import { db } from '../db.js';
 import { BLOQUES, TIPOS_ENTIDAD, ACTIVIDADES_E, ACTIVIDADES_S, TP, CATEGORIAS_PELIGRO, ACREDITACIONES_RT, ACREDITACIONES_APLICADOR,
   EPIGRAFES_CERTIFICADO, ELEMENTOS_ETIQUETA, MINIMOS, CITA_CERTIFICADO } from '../datos/cuestionario2023.js';
-import { borradorActa, noConformidades, avisosMinimos, aplicaBloque, esServicio, esEstablecimiento } from '../textos.js';
+import { productoFuera, registroFuera, codigosH, clasesDeH, autorizacionDefinida } from '../autorizacion.js';
+import { borradorActa, tpDe, noConformidades, avisosMinimos, aplicaBloque, esServicio, esEstablecimiento } from '../textos.js';
 
 export async function render([accion, id, extra]) {
   if (accion === 'nueva') return nueva(id);
@@ -22,7 +23,7 @@ async function lista() {
         h('td', {}, fechaES(i.fecha)),
         h('td', {}, ent[i.entidadId]?.nombre || i.nombreEntidad || '—'),
         h('td', {}, i.estado === 'cerrada' ? h('span', { class: `etq ${i.resultado === 'favorable' ? 'verde' : 'rojo'}` }, `Cerrada: ${i.resultado}`) : h('span', { class: 'etq ambar' }, 'Abierta')),
-        h('td', {}, noConformidades(i).length),
+        h('td', {}, noConformidades(i, ent[i.entidadId]).length),
         h('td', {}, h('a', { class: 'boton sec', href: `#inspecciones/ver/${i.id}` }, 'Abrir')))))) : h('p', {}, 'Todavía no hay inspecciones.'));
 }
 
@@ -61,13 +62,13 @@ async function ver(id, pestana) {
   const barra = h('div', { class: 'pestanas' }, visibles.map(([k, t]) => h('button', { type: 'button', class: k === pestana ? 'activa' : '', onclick: () => { location.hash = `#inspecciones/ver/${id}/${k}`; } }, t)));
   const cuerpo = {
     datos: () => pDatos(i, e, guardar),
-    registro: () => pRegistro(i, guardar),
+    registro: () => pRegistro(i, e, guardar),
     b3: () => pBloque(i, 'b3', guardar),
     b4: () => pBloque(i, 'b4', guardar),
     b8: () => pBloque(i, 'b8', guardar),
     personal: () => pPersonal(i, guardar),
     certificados: () => pCertificados(i, guardar, () => ir(id, 'certificados')),
-    productos: () => pProductos(i, guardar, () => ir(id, 'productos')),
+    productos: () => pProductos(i, e, guardar, () => ir(id, 'productos')),
     acta: () => pActa(i, e, guardar),
   }[pestana] || (() => pDatos(i, e, guardar));
   cont.append(
@@ -108,11 +109,25 @@ function checks(opciones, seleccion, onChange) {
   } }), t)));
 }
 
-function pRegistro(i, guardar) {
+function resumenAutorizacion(e) {
+  const a = e.autorizacion;
+  if (!autorizacionDefinida(a)) return h('div', { class: 'alerta' }, 'No has anotado aún lo que autoriza la inscripción en el ROESB de esta entidad. ',
+    e.id ? h('a', { href: `#censo/editar/${e.id}` }, 'Anótalo en el censo') : 'Anótalo en el censo', ' para que la app avise de lo que quede fuera.');
+  return h('div', { class: 'nota' }, h('b', {}, 'Autorizado en el ROESB'), a.resolucion ? ` (resolución ${a.resolucion})` : '', ': ',
+    [(a.actividades || []).join(', '), (a.tp || []).map(t => 'TP ' + t).join(', '), (a.categorias || []).join(', ')].filter(Boolean).join(' · '), '. ',
+    e.id ? h('a', { href: `#censo/editar/${e.id}` }, 'Cambiar') : null);
+}
+
+function pRegistro(i, e, guardar) {
   const r = i.registro = i.registro || { actividades: [], tp: [], categorias: [] };
-  const set = k => v => { r[k] = v; guardar(); };
+  const aviso2 = h('div', {});
+  const comprobar = () => { const d = registroFuera(r, e.autorizacion); aviso2.replaceChildren(...(d.length ? [h('div', { class: 'alerta' }, h('b', {}, 'Fuera de lo autorizado: '), d.join(' '))] : [])); };
+  const set = k => v => { r[k] = v; guardar(); comprobar(); };
+  comprobar();
   return h('div', { class: 'tarjeta' },
-    h('p', { class: 'nota' }, 'Marca lo que observas en la visita y compáralo con el anexo de la resolución de inscripción en el ROESB.'),
+    resumenAutorizacion(e),
+    h('p', { class: 'nota' }, 'Marca lo que observas en la visita. La app lo compara con lo autorizado y lo añade al punto 2.4 del acta si no coincide.'),
+    aviso2,
     h('h3', {}, '2.1 Actividad'),
     h('b', {}, 'Sección establecimientos'), checks(ACTIVIDADES_E.map(a => [a, a]), r.actividades, set('actividades')),
     h('b', {}, 'Sección servicios'), checks(ACTIVIDADES_S.map(a => [a, a]), r.actividades, set('actividades')),
@@ -200,19 +215,34 @@ function pCertificados(i, guardar, recargar) {
     h('button', { type: 'button', onclick: () => { i.certificados.push({ id: uid('cert'), tipo: 'plagas', epigrafesMal: [] }); guardar(); setTimeout(recargar, 350); } }, 'Añadir certificado'));
 }
 
-function pProductos(i, guardar, recargar) {
+function pProductos(i, e, guardar, recargar) {
   return h('div', {},
+    resumenAutorizacion(e),
     h('p', { class: 'nota' }, `Mínimo para este tipo de entidad: ${MINIMOS[i.tipo]?.productos ?? 0} productos (Criterios 2023). La FDS se revisa normalmente en el despacho: súbela en «Revisar FDS o etiqueta» vinculándola a este producto.`),
     i.productos.map((p, k) => {
       const set = kk => v => { p[kk] = v; guardar(); };
       const tri = (kk, t, np) => h('div', { class: 'pregunta' }, h('div', {}, t), h('div', { class: 'opciones' }, [['si', 'Sí'], ['no', 'No'], ...(np ? [['np', 'No procede']] : [])].map(([v, tt]) => h('label', {}, h('input', { type: 'radio', name: `${p.id}_${kk}`, checked: p[kk] === v, onchange: () => set(kk)(v) }), tt))));
       p.etiqueta = p.etiqueta || {};
+      const fuera = h('div', {});
+      const comprobar = () => {
+        const d = productoFuera({ nombre: p.nombre || `Producto ${k + 1}`, tp: tpDe(p.tp), h: codigosH(p.h) }, e.autorizacion);
+        const cl = clasesDeH(codigosH(p.h));
+        fuera.replaceChildren(
+          cl.length ? h('p', { class: 'nota' }, 'Clases de peligro según las frases H: ', [...new Set(cl.flatMap(x => x.posibles))].join(', '), '.') : '',
+          ...d.map(x => h('div', { class: 'alerta' }, h('b', {}, 'Fuera de la autorización: '), x.texto)));
+      };
+      const setC = kk => v => { set(kk)(v); comprobar(); };
+      comprobar();
       return h('div', { class: 'tarjeta' },
         h('h3', {}, `Producto ${k + 1}`),
         h('div', { class: 'fila' },
           campo('Nombre comercial', p.nombre, set('nombre')),
           campo('N.º de registro (tal como aparece en la etiqueta)', p.registro, set('registro')),
           campo('Lote, n.º de envases y capacidad (si hay que retirar)', p.lote, set('lote'))),
+        h('div', { class: 'fila' },
+          campo('Tipo de producto (TP, p. ej. 2 o 2, 4)', Array.isArray(p.tp) ? p.tp.join(', ') : p.tp, setC('tp')),
+          campo('Frases H de la etiqueta (p. ej. H301 H410)', p.h, setC('h'))),
+        fuera,
         p.nombre && h('p', { class: 'nota' }, 'Nombre para RISQ: ', h('b', {}, nombreRISQ(p.nombre))),
         tri('rob', '7.1 ¿Está registrado en el registro de biocidas (ROB)?', true),
         h('b', {}, '7.2 Elementos de la etiqueta'),
@@ -233,7 +263,7 @@ function pProductos(i, guardar, recargar) {
 async function pActa(i, e, guardar) {
   const plazo = Number(await db.ajuste('plazo_dias', 10));
   i.plazoDias = i.plazoDias || plazo;
-  const nc = noConformidades(i);
+  const nc = noConformidades(i, e);
   const avisos = avisosMinimos(i);
   const sinResponder = BLOQUES.filter(b => aplicaBloque(b, i.tipo)).flatMap(b => b.preguntas).filter(p => p.tipo !== 'texto' && !i.respuestas[p.id]?.r).map(p => p.id);
   const salida = h('pre', { class: 'texto' });

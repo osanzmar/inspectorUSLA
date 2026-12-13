@@ -2,7 +2,8 @@ import { h, uid, aviso, hoyISO, fechaES, copiar, leerArchivo, fotoReducida, nomb
 import { db } from '../db.js';
 import { extraer, claveGemini } from '../fds/gemini.js';
 import { evaluar } from '../fds/reglas.js';
-import { borradorRequerimiento } from '../textos.js';
+import { borradorRequerimiento, tpDe } from '../textos.js';
+import { productoFuera, CITA_AUTORIZACION } from '../autorizacion.js';
 import { FRASES_H } from '../datos/frases.js';
 
 export async function render([accion, a, b]) {
@@ -63,12 +64,22 @@ async function nueva(inspeccionId, productoId) {
       r.nombre = prod?.nombre || r.extEtiqueta?.identificador_producto || r.extFDS?.identificador_producto || 'Producto sin nombre';
       r.registro = prod?.registro || r.extEtiqueta?.numero_registro_biocida || r.extFDS?.numero_registro_biocida || '';
       r.hallazgos = evaluar({ fds: r.extFDS, etiqueta: r.extEtiqueta });
+      const hRev = [...new Set([...(r.extEtiqueta?.frases_h || []), ...(r.extFDS?.frases_h || [])])];
+      const tpRev = prod?.tp ? tpDe(prod.tp) : tpDe([...(r.extEtiqueta?.tipos_producto || []), ...(r.extFDS?.tipos_producto || [])]);
+      const ent = r.entidadId ? await db.leer('entidades', r.entidadId) : null;
+      for (const f of productoFuera({ nombre: r.nombre, tp: tpRev, h: hRev }, ent?.autorizacion)) {
+        r.hallazgos.unshift({ nivel: 'ambar', ambito: 'Inscripción ROESB', texto: `${f.texto} Compruébalo con la resolución de inscripción${f.tipo === 'tp' && !prod?.tp ? ' (el TP lo ha deducido Gemini del documento)' : ''}.`, norma: CITA_AUTORIZACION, extracto: f.tipo === 'tp' ? `TP: ${tpRev.join(', ')}` : hRev.join(' ') });
+      }
+      const orden = { rojo: 0, ambar: 1, verde: 2 };
+      r.hallazgos.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
       r.hallazgos.forEach((x, k) => { if (x.nivel === 'rojo') r.confirmados[k] = true; });
       await db.guardar('revisiones', r);
       if (insp && prod) {
         prod.revisionId = r.id;
         if (!prod.nombre) prod.nombre = r.nombre;
         if (!prod.registro && r.registro) prod.registro = r.registro;
+        if (!prod.h && hRev.length) prod.h = hRev.join(' ');
+        if (!prod.tp && tpRev.length) prod.tp = tpRev.join(', ');
         await db.guardar('inspecciones', insp);
       }
       location.hash = `#revision/ver/${r.id}`;

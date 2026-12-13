@@ -1,6 +1,13 @@
 import { h, uid, aviso, leerArchivo, fechaES } from '../util.js';
 import { db } from '../db.js';
-import { TIPOS_ENTIDAD } from '../datos/cuestionario2023.js';
+import { TIPOS_ENTIDAD, ACTIVIDADES_E, ACTIVIDADES_S, TP, CATEGORIAS_PELIGRO } from '../datos/cuestionario2023.js';
+import { CITA_AUTORIZACION } from '../autorizacion.js';
+
+function checks(opciones, seleccion, onChange) {
+  return h('div', { class: 'chips' }, opciones.map(([v, t]) => h('label', {}, h('input', { type: 'checkbox', checked: seleccion.includes(v), onchange: ev => {
+    const s = new Set(seleccion); ev.target.checked ? s.add(v) : s.delete(v); seleccion.splice(0, seleccion.length, ...s); onChange && onChange();
+  } }), t)));
+}
 import { ir } from '../app.js';
 
 const MESES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -78,11 +85,12 @@ async function importarCSV(ev) {
 function formulario(e) {
   const nueva = !e;
   e = e || { id: uid('ent'), tipo: 'E' };
+  const aut = e.autorizacion = e.autorizacion || { actividades: [], tp: [], categorias: [], resolucion: '' };
   const campos = {};
   const form = h('form', { class: 'tarjeta', onsubmit: async ev => {
     ev.preventDefault();
     for (const [k] of CAMPOS) e[k] = campos[k].value.trim();
-    e.tipo = campos.tipo.value; e.notas = campos.notas.value;
+    e.tipo = campos.tipo.value; e.notas = campos.notas.value; aut.resolucion = campos.resolucion.value.trim();
     if (!e.nombre) { aviso('Falta el nombre', 'error'); return; }
     await db.guardar('entidades', e);
     aviso('Entidad guardada'); location.hash = '#censo';
@@ -90,6 +98,15 @@ function formulario(e) {
     h('div', { class: 'fila' }, CAMPOS.map(([k, t]) => h('label', {}, t, campos[k] = h('input', { type: 'text', value: e[k] || '' })))),
     h('label', {}, 'Tipo de inscripción', campos.tipo = h('select', {}, Object.entries(TIPOS_ENTIDAD).map(([k, t]) => h('option', { value: k, selected: e.tipo === k }, t)))),
     h('label', {}, 'Notas (antecedentes, incidencias previas…)', campos.notas = h('textarea', {}, e.notas || '')),
+    h('details', { class: 'tarjeta', open: true },
+      h('summary', {}, h('b', {}, 'Qué autoriza su inscripción en el ROESB')),
+      h('p', { class: 'nota' }, 'Cópialo del anexo de la resolución de inscripción (o de la consulta en la aplicación ROESB). La app avisará si en una inspección o en una revisión de FDS aparece una actividad, un tipo de producto o una clase de peligro que no esté aquí. Base: ', CITA_AUTORIZACION, '.'),
+      h('label', {}, 'Resolución (n.º y fecha)', campos.resolucion = h('input', { type: 'text', value: aut.resolucion || '' })),
+      h('b', {}, 'Actividad: sección establecimientos'), checks(ACTIVIDADES_E.map(a => [a, a]), aut.actividades),
+      h('b', {}, 'Actividad: sección servicios'), checks(ACTIVIDADES_S.map(a => [a, a]), aut.actividades),
+      h('b', {}, 'Tipos de biocida autorizados'), checks(Object.entries(TP).map(([k, t]) => [Number(k), `TP ${k} ${t}`]), aut.tp),
+      ...Object.entries({ salud: 'Clases de peligro para la salud', fisico: 'Peligros físicos', ambiente: 'Medio ambiente', adicional: 'Clase adicional' }).flatMap(([k, t]) =>
+        [h('b', {}, t), checks(CATEGORIAS_PELIGRO[k].map(c => [c, c]), aut.categorias)])),
     h('div', { class: 'botones' },
       h('button', { type: 'submit' }, 'Guardar'),
       h('a', { class: 'boton sec', href: '#censo' }, 'Cancelar'),

@@ -18,6 +18,7 @@ Devuelve SOLO un objeto JSON con esta estructura:
  "identificador_producto": nombre comercial tal como aparece,
  "ufi": código UFI o null,
  "es_biocida": true/false según el texto (tipo de producto TP, registro de biocidas, uso desinfectante, insecticida, rodenticida...),
+ "tipos_producto": [números de tipo de producto biocida (TP 1 a 22, anexo V del Reglamento 528/2012) que indique el documento; si no lo indica expresamente pero el uso autorizado lo deja claro (p. ej. rodenticida = 14, insecticida = 18), ponlo; si hay duda, []],
  "numero_registro_biocida": número de registro o autorización de biocida tal como aparece, o null,
  "proveedor": {"nombre":..., "direccion":..., "pais":..., "telefono":..., "email":...},
  "telefono_emergencia": texto completo del teléfono de emergencia, con horario si lo indica,

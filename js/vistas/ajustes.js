@@ -133,6 +133,6 @@ export async function render() {
     h('div', { class: 'tarjeta' },
       h('h3', {}, 'Qué sale de este equipo'),
       h('p', {}, 'Los archivos que subes en «Revisar FDS o etiqueta» van a la API de Gemini de Google, sin datos de la inspección. Si activas la sincronización, el censo, las inspecciones, las revisiones y el seguimiento van a tu proyecto de Supabase, cifrados en este navegador con tu frase de paso. La página bloquea cualquier otra conexión (política de seguridad del navegador). Del personal solo se guardan iniciales, sin nombre ni DNI.'),
-      h('p', { class: 'nota' }, 'Inspector USLA · versión 0.2 · Cuestionario y criterios de inspección ROESB 2023 de la Conselleria de Sanidad · CLP consolidado a 01/07/2026.')),
+      h('p', { class: 'nota' }, 'Inspector USLA · versión 0.3 · Cuestionario y criterios de inspección ROESB 2023 de la Conselleria de Sanidad · CLP consolidado a 01/07/2026.')),
   );
 }
